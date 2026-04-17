@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../data/legal_content.dart';
+import '../models/legal_section.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/nutrition_plan.dart';
 import '../theme/app_theme.dart';
@@ -78,12 +80,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _openLegalDetails(String title, List<String> paragraphs) {
+  void _openLegalDetails(String title, List<LegalSection> sections) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => LegalDetailScreen(
           title: title,
-          paragraphs: paragraphs,
+          sections: sections,
         ),
       ),
     );
@@ -314,6 +316,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 18),
               const Text(
                 'Legal',
                 style: TextStyle(
@@ -329,25 +332,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     _LegalRow(
                       title: 'Terms and Conditions',
+                      icon: Icons.gavel_rounded,
                       onTap: () => _openLegalDetails(
                         'Terms and Conditions',
-                        _termsText,
+                        termsSections,
                       ),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                     _LegalRow(
                       title: 'Privacy Policy',
-                      onTap: () =>
-                          _openLegalDetails('Privacy Policy', _privacyText),
+                      icon: Icons.privacy_tip_rounded,
+                      onTap: () => _openLegalDetails(
+                        'Privacy Policy',
+                        privacySections,
+                      ),
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                     _LegalRow(
                       title: 'Support Email',
+                      icon: Icons.mail_outline_rounded,
                       onTap: _openSupport,
                     ),
                     const Divider(height: 1, color: AppColors.divider),
                     _LegalRow(
                       title: 'Delete Account',
+                      icon: Icons.delete_outline_rounded,
                       onTap: _openDeleteAccount,
                     ),
                   ],
@@ -382,18 +391,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 }
-
-const _termsText = [
-  'NutriTrack provides general nutrition and progress guidance. It does not replace medical advice.',
-  'Your inputs are used to calculate daily targets and build personalized reports.',
-  'You are responsible for reviewing information and adjusting the plan to your needs.',
-];
-
-const _privacyText = [
-  'We store your data locally to personalize your experience.',
-  'We do not sell your data or display personal information publicly.',
-  'You can request deletion at any time from the account section.',
-];
 
 class _Tag extends StatelessWidget {
   final String label;
@@ -511,16 +508,27 @@ class _SettingsRow extends StatelessWidget {
 
 class _LegalRow extends StatelessWidget {
   final String title;
+  final IconData icon;
   final VoidCallback onTap;
 
   const _LegalRow({
     required this.title,
+    required this.icon,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceSecondary,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Icon(icon, color: AppColors.secondary, size: 20),
+      ),
       title: Text(
         title,
         style: const TextStyle(fontWeight: FontWeight.w700),

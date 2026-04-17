@@ -25,7 +25,7 @@ class MonoCard extends StatelessWidget {
       width: expand ? double.infinity : null,
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? AppColors.surface,
+        color: gradient == null ? (color ?? AppColors.surface) : color,
         gradient: gradient,
         borderRadius: BorderRadius.circular(AppRadii.large),
         border: Border.all(color: AppColors.divider),

@@ -76,7 +76,7 @@ class AppStorage {
     final dbPath = '$basePath/$_dbName';
     final db = await openDatabase(
       dbPath,
-      version: 3,
+      version: 4,
       onCreate: (db, version) async {
         await db.execute(
           '''
@@ -164,7 +164,11 @@ class AppStorage {
             fats INTEGER NOT NULL,
             imageBase64 TEXT,
             grams INTEGER,
-            detectedItems TEXT
+            detectedItems TEXT,
+            baseCaloriesPer100g REAL,
+            baseProteinPer100g REAL,
+            baseCarbsPer100g REAL,
+            baseFatsPer100g REAL
           )
           ''',
         );
@@ -211,6 +215,20 @@ class AppStorage {
           );
           await db.execute(
             'ALTER TABLE $_mealsTable ADD COLUMN detectedItems TEXT',
+          );
+        }
+        if (oldVersion < 4) {
+          await db.execute(
+            'ALTER TABLE $_mealsTable ADD COLUMN baseCaloriesPer100g REAL',
+          );
+          await db.execute(
+            'ALTER TABLE $_mealsTable ADD COLUMN baseProteinPer100g REAL',
+          );
+          await db.execute(
+            'ALTER TABLE $_mealsTable ADD COLUMN baseCarbsPer100g REAL',
+          );
+          await db.execute(
+            'ALTER TABLE $_mealsTable ADD COLUMN baseFatsPer100g REAL',
           );
         }
       },

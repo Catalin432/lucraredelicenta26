@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'auth_flow.dart';
+import 'data/nutrition_history.dart';
+import 'data/demo_history.dart';
 import 'models/nutrition_plan.dart';
 import 'models/user_entries.dart';
 import 'screens/home_screen.dart';
@@ -31,12 +33,13 @@ Future<void> main() async {
   );
 
   var initialState = await storage.loadState();
+  initialState = seedDemoDataIfNeeded(initialState);
   final token = await authStorage.getToken();
   if (token != null && token.isNotEmpty) {
     try {
       final remoteState = await backend.fetchState();
       if (remoteState != null) {
-        initialState = remoteState;
+        initialState = seedDemoDataIfNeeded(remoteState);
       }
     } catch (_) {}
   }
@@ -230,8 +233,42 @@ class _AppShellState extends State<AppShell> {
   void _addMealEntry(MealEntry entry) {
     setState(() {
       _mealEntries.add(entry);
+      _syncNutritionForDate(entry.dateTime);
     });
     _persistState();
+  }
+
+  void _syncNutritionForDate(DateTime date) {
+    final key = _dateKey(date);
+    final mealsForDay =
+        _mealEntries.where((meal) => _dateKey(meal.dateTime) == key);
+    final calories =
+        mealsForDay.fold<int>(0, (sum, meal) => sum + meal.calories);
+    final protein = mealsForDay.fold<int>(0, (sum, meal) => sum + meal.protein);
+    final carbs = mealsForDay.fold<int>(0, (sum, meal) => sum + meal.carbs);
+    final fats = mealsForDay.fold<int>(0, (sum, meal) => sum + meal.fats);
+    final index =
+        _nutritionEntries.indexWhere((entry) => _dateKey(entry.date) == key);
+
+    if (calories == 0 && protein == 0 && carbs == 0 && fats == 0) {
+      if (index >= 0) {
+        _nutritionEntries.removeAt(index);
+      }
+      return;
+    }
+
+    final entry = DailyNutritionEntry(
+      date: key,
+      calories: calories,
+      protein: protein,
+      carbs: carbs,
+      fats: fats,
+    );
+    if (index >= 0) {
+      _nutritionEntries[index] = entry;
+    } else {
+      _nutritionEntries.add(entry);
+    }
   }
 
   void _persistState() {
@@ -289,7 +326,9 @@ class _AppShellState extends State<AppShell> {
   DailyNutritionEntry _todayNutrition() {
     final now = DateTime.now();
     final key = _dateKey(now);
-    return _nutritionEntries.firstWhere(
+    final effectiveEntries =
+        mergedNutritionEntries(_nutritionEntries, _mealEntries);
+    return effectiveEntries.firstWhere(
       (entry) => _dateKey(entry.date) == key,
       orElse: () => DailyNutritionEntry(
         date: key,
@@ -314,6 +353,8 @@ class _AppShellState extends State<AppShell> {
         todayEntry: todayEntry,
         onAddNutrition: _addNutritionDelta,
         onAddMeal: _addMealEntry,
+        onOpenJournal: () => setState(() => _index = 1),
+        onOpenProgress: () => setState(() => _index = 2),
         onAnalyzeMealImage: ({
           required List<int> imageBytes,
           required String fileName,
@@ -326,11 +367,13 @@ class _AppShellState extends State<AppShell> {
       JournalScreen(
         meals: _mealEntries,
         nutritionEntries: _nutritionEntries,
+        calorieGoal: _plan.caloriesGoal,
       ),
       ProgressScreen(
         plan: _plan,
         weightEntries: _weights,
         nutritionEntries: _nutritionEntries,
+        meals: _mealEntries,
       ),
       ProfileScreen(
         plan: _plan,

@@ -14,12 +14,12 @@ class AppColors {
   static const accentBlue = Color(0xFF111827);
   static const accentBluePressed = Color(0xFF1F2937);
   static const accentBlueSoft = Color(0xFFEFF1F4);
-  static const accentMint = Color(0xFF5E8E6F);
-  static const accentMintSoft = Color(0xFFF1F6F2);
+  static const accentMint = Color(0xFF1F8F5F);
+  static const accentMintSoft = Color(0xFFE9F7F0);
   static const accentAmber = Color(0xFFB98A37);
   static const accentAmberSoft = Color(0xFFFAF5EB);
-  static const accentRose = Color(0xFFB76B7A);
-  static const accentRoseSoft = Color(0xFFFAF1F3);
+  static const accentRose = Color(0xFFD04F5F);
+  static const accentRoseSoft = Color(0xFFFDECEE);
   static const accentLavender = Color(0xFF6D5EF6);
   static const accentLavenderSoft = Color(0xFFF1EEFF);
   static const accentBlueMacroSoft = Color(0xFFF1F3F7);

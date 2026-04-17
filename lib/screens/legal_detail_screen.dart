@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
+import '../models/legal_section.dart';
 import '../theme/app_theme.dart';
 import '../widgets/mono_card.dart';
 
 class LegalDetailScreen extends StatelessWidget {
   final String title;
-  final List<String> paragraphs;
+  final List<LegalSection> sections;
 
   const LegalDetailScreen({
     super.key,
     required this.title,
-    required this.paragraphs,
+    required this.sections,
   });
 
   @override
   Widget build(BuildContext context) {
+    final content = _buildContinuousText(sections);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -24,33 +27,38 @@ class LegalDetailScreen extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: SingleChildScrollView(
-          child: MonoCard(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final paragraph in paragraphs) ...[
-                  Text(
-                    paragraph,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                      height: 1.4,
-                    ),
-                  ),
-                  if (paragraph != paragraphs.last) const SizedBox(height: 12),
-                ],
-              ],
-            ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        child: SelectableText(
+          content,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
+            height: 1.7,
           ),
         ),
       ),
     );
   }
+}
+
+String _buildContinuousText(List<LegalSection> sections) {
+  final buffer = StringBuffer();
+  for (var i = 0; i < sections.length; i++) {
+    final section = sections[i];
+    buffer.write('${i + 1}. ${section.heading}\n\n');
+    for (var j = 0; j < section.paragraphs.length; j++) {
+      buffer.write(section.paragraphs[j]);
+      if (j != section.paragraphs.length - 1) {
+        buffer.write('\n\n');
+      }
+    }
+    if (i != sections.length - 1) {
+      buffer.write('\n\n');
+    }
+  }
+  return buffer.toString();
 }
 
 class SupportEmailScreen extends StatelessWidget {

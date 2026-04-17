@@ -1,6 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import '../data/nutrition_history.dart';
+import '../models/meal_type.dart';
 import '../models/user_entries.dart';
 import '../theme/app_theme.dart';
 import '../widgets/mono_card.dart';
@@ -9,11 +13,13 @@ import '../widgets/page_fade.dart';
 class JournalScreen extends StatefulWidget {
   final List<MealEntry> meals;
   final List<DailyNutritionEntry> nutritionEntries;
+  final int calorieGoal;
 
   const JournalScreen({
     super.key,
     required this.meals,
     required this.nutritionEntries,
+    required this.calorieGoal,
   });
 
   @override
@@ -31,15 +37,18 @@ class _JournalScreenState extends State<JournalScreen> {
   }
 
   void _openCalendar() {
-    final markedDates =
-        widget.meals.map((meal) => _dateKey(meal.dateTime)).toSet();
+    final summariesByDay = _buildNutritionSummaries(
+      mergedNutritionEntries(widget.nutritionEntries, widget.meals),
+      widget.calorieGoal,
+    );
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _CalendarSheet(
         selectedDate: _selectedDate,
-        markedDates: markedDates,
+        summariesByDay: summariesByDay,
         onSelect: (date) => setState(() => _selectedDate = date),
       ),
     );
@@ -56,13 +65,16 @@ class _JournalScreenState extends State<JournalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dateLabel = _formatDate(_selectedDate);
+    final effectiveNutritionEntries = mergedNutritionEntries(
+      widget.nutritionEntries,
+      widget.meals,
+    );
     final mealsForDay = widget.meals
         .where((meal) => _dateKey(meal.dateTime) == _selectedDate)
         .toList()
       ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
-
-    final totals = widget.nutritionEntries.firstWhere(
+    final groupedMeals = _groupMealsForDisplay(mealsForDay);
+    final totals = effectiveNutritionEntries.firstWhere(
       (entry) => _dateKey(entry.date) == _selectedDate,
       orElse: () => DailyNutritionEntry(
         date: _selectedDate,
@@ -72,8 +84,10 @@ class _JournalScreenState extends State<JournalScreen> {
         fats: 0,
       ),
     );
-
-    final grouped = _groupMeals(mealsForDay);
+    final summary = _DayNutritionSummary.fromEntry(
+      totals.calories == 0 ? null : totals,
+      widget.calorieGoal,
+    );
 
     return SafeArea(
       child: PageFade(
@@ -89,7 +103,7 @@ class _JournalScreenState extends State<JournalScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Meal journal',
+                        'Journal',
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
@@ -98,7 +112,7 @@ class _JournalScreenState extends State<JournalScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        dateLabel,
+                        _formatDate(_selectedDate),
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -113,62 +127,78 @@ class _JournalScreenState extends State<JournalScreen> {
                     label: const Text('Calendar'),
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.accentBlue,
-                      textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
               MonoCard(
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Daily total',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.muted,
-                            ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Daily total',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${totals.calories} kcal',
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '${totals.calories} kcal',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ],
+                        ),
+                        _StatusBadge(summary: summary),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      summary.message(widget.calorieGoal),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                        height: 1.45,
                       ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                    const SizedBox(height: 14),
+                    Row(
                       children: [
-                        Text(
-                          'Protein ${totals.protein}g',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: _MacroSummaryChip(
+                            label: 'Protein',
+                            value: '${totals.protein}g',
                             color: AppColors.macroProtein,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Carbs ${totals.carbs}g',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _MacroSummaryChip(
+                            label: 'Carbs',
+                            value: '${totals.carbs}g',
                             color: AppColors.macroCarbs,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Fats ${totals.fats}g',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _MacroSummaryChip(
+                            label: 'Fats',
+                            value: '${totals.fats}g',
                             color: AppColors.macroFats,
                           ),
                         ),
@@ -180,25 +210,26 @@ class _JournalScreenState extends State<JournalScreen> {
               const SizedBox(height: 18),
               if (mealsForDay.isEmpty)
                 MonoCard(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: const [
                       Text(
-                        'No meals logged',
+                        'No meals for this day',
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           color: AppColors.primary,
                         ),
                       ),
                       SizedBox(height: 6),
                       Text(
-                        'Add meals from the Home page to see them here.',
+                        'Pick another day from the calendar or add a meal from Home.',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: AppColors.muted,
+                          height: 1.45,
                         ),
                       ),
                     ],
@@ -208,17 +239,33 @@ class _JournalScreenState extends State<JournalScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (final type in grouped.keys) ...[
-                      _SectionTitle(type),
+                    for (var sectionIndex = 0;
+                        sectionIndex < groupedMeals.length;
+                        sectionIndex++) ...[
+                      _MealSectionHeader(
+                        title: groupedMeals[sectionIndex].title,
+                      ),
                       const SizedBox(height: 10),
-                      for (final meal in grouped[type]!) ...[
-                        _MealTile(
-                          meal: meal,
-                          color: _mealColor(type),
-                          onTap: () => _openMealDetails(meal),
+                      for (var mealIndex = 0;
+                          mealIndex < groupedMeals[sectionIndex].meals.length;
+                          mealIndex++) ...[
+                        _MealListCard(
+                          meal: groupedMeals[sectionIndex].meals[mealIndex],
+                          color: _mealColor(
+                            groupedMeals[sectionIndex]
+                                .meals[mealIndex]
+                                .mealType,
+                          ),
+                          onTap: () => _openMealDetails(
+                            groupedMeals[sectionIndex].meals[mealIndex],
+                          ),
                         ),
-                        const SizedBox(height: 12),
+                        if (mealIndex !=
+                            groupedMeals[sectionIndex].meals.length - 1)
+                          const SizedBox(height: 10),
                       ],
+                      if (sectionIndex != groupedMeals.length - 1)
+                        const SizedBox(height: 14),
                     ],
                   ],
                 ),
@@ -228,6 +275,34 @@ class _JournalScreenState extends State<JournalScreen> {
       ),
     );
   }
+}
+
+class _MealSectionData {
+  final String title;
+  final List<MealEntry> meals;
+
+  const _MealSectionData({
+    required this.title,
+    required this.meals,
+  });
+}
+
+List<_MealSectionData> _groupMealsForDisplay(List<MealEntry> meals) {
+  final grouped = <String, List<MealEntry>>{};
+
+  for (final meal in meals) {
+    final title = normalizeMealType(meal.mealType);
+    grouped.putIfAbsent(title, () => <MealEntry>[]).add(meal);
+  }
+
+  return grouped.entries
+      .map(
+        (entry) => _MealSectionData(
+          title: entry.key,
+          meals: entry.value..sort((a, b) => a.dateTime.compareTo(b.dateTime)),
+        ),
+      )
+      .toList();
 }
 
 String _formatDate(DateTime date) {
@@ -260,24 +335,8 @@ String _formatTime(DateTime date) {
 
 DateTime _dateKey(DateTime date) => DateTime(date.year, date.month, date.day);
 
-Map<String, List<MealEntry>> _groupMeals(List<MealEntry> meals) {
-  final grouped = {
-    'Breakfast': <MealEntry>[],
-    'Lunch': <MealEntry>[],
-    'Dinner': <MealEntry>[],
-    'Snack': <MealEntry>[],
-  };
-  for (final meal in meals) {
-    final normalized = _normalizeMealType(meal.mealType);
-    grouped.putIfAbsent(normalized, () => <MealEntry>[]);
-    grouped[normalized]!.add(meal);
-  }
-  grouped.removeWhere((_, value) => value.isEmpty);
-  return grouped;
-}
-
 Color _mealColor(String type) {
-  switch (_normalizeMealType(type)) {
+  switch (normalizeMealType(type)) {
     case 'Breakfast':
       return AppColors.macroProtein;
     case 'Lunch':
@@ -291,45 +350,207 @@ Color _mealColor(String type) {
   }
 }
 
-String _normalizeMealType(String type) {
-  switch (type) {
-    case 'Mic dejun':
-      return 'Breakfast';
-    case 'Pranz':
-      return 'Lunch';
-    case 'Cina':
-      return 'Dinner';
-    case 'Gustare':
-      return 'Snack';
-    default:
-      return type;
+Map<DateTime, _DayNutritionSummary> _buildNutritionSummaries(
+  List<DailyNutritionEntry> entries,
+  int calorieGoal,
+) {
+  final summaries = <DateTime, _DayNutritionSummary>{};
+  for (final entry in entries) {
+    summaries[_dateKey(entry.date)] =
+        _DayNutritionSummary.fromEntry(entry, calorieGoal);
+  }
+  return summaries;
+}
+
+enum _DayStatus { noData, onTrack, aboveTarget }
+
+class _DayNutritionSummary {
+  final int calories;
+  final _DayStatus status;
+
+  const _DayNutritionSummary({
+    required this.calories,
+    required this.status,
+  });
+
+  factory _DayNutritionSummary.fromEntry(
+    DailyNutritionEntry? entry,
+    int calorieGoal,
+  ) {
+    if (entry == null || entry.calories == 0) {
+      return const _DayNutritionSummary(
+        calories: 0,
+        status: _DayStatus.noData,
+      );
+    }
+
+    if (entry.calories > calorieGoal) {
+      return _DayNutritionSummary(
+        calories: entry.calories,
+        status: _DayStatus.aboveTarget,
+      );
+    }
+
+    return _DayNutritionSummary(
+      calories: entry.calories,
+      status: _DayStatus.onTrack,
+    );
+  }
+
+  Color get accentColor {
+    switch (status) {
+      case _DayStatus.onTrack:
+        return AppColors.accentMint;
+      case _DayStatus.aboveTarget:
+        return AppColors.accentRose;
+      case _DayStatus.noData:
+        return AppColors.mutedSoft;
+    }
+  }
+
+  Color get backgroundColor {
+    switch (status) {
+      case _DayStatus.onTrack:
+        return AppColors.accentMintSoft;
+      case _DayStatus.aboveTarget:
+        return AppColors.accentRoseSoft;
+      case _DayStatus.noData:
+        return AppColors.surfaceSecondary;
+    }
+  }
+
+  Color get borderColor {
+    switch (status) {
+      case _DayStatus.onTrack:
+        return AppColors.accentMint.withOpacity(0.2);
+      case _DayStatus.aboveTarget:
+        return AppColors.accentRose.withOpacity(0.2);
+      case _DayStatus.noData:
+        return AppColors.divider;
+    }
+  }
+
+  String get label {
+    switch (status) {
+      case _DayStatus.onTrack:
+        return 'On target';
+      case _DayStatus.aboveTarget:
+        return 'Above target';
+      case _DayStatus.noData:
+        return 'No data';
+    }
+  }
+
+  String message(int calorieGoal) {
+    switch (status) {
+      case _DayStatus.onTrack:
+        return '${calorieGoal - calories} kcal under your ${calorieGoal} kcal goal.';
+      case _DayStatus.aboveTarget:
+        return '${calories - calorieGoal} kcal above your ${calorieGoal} kcal goal.';
+      case _DayStatus.noData:
+        return 'No meals were logged for this day yet.';
+    }
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  final String text;
+class _StatusBadge extends StatelessWidget {
+  final _DayNutritionSummary summary;
 
-  const _SectionTitle(this.text);
+  const _StatusBadge({
+    required this.summary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: summary.backgroundColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: summary.borderColor),
+      ),
+      child: Text(
+        summary.label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: summary.accentColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _MacroSummaryChip extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _MacroSummaryChip({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.muted,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MealSectionHeader extends StatelessWidget {
+  final String title;
+
+  const _MealSectionHeader({
+    required this.title,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Text(
-      text,
+      title,
       style: const TextStyle(
         fontSize: 16,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         color: AppColors.primary,
       ),
     );
   }
 }
 
-class _MealTile extends StatelessWidget {
+class _MealListCard extends StatelessWidget {
   final MealEntry meal;
   final Color color;
   final VoidCallback onTap;
 
-  const _MealTile({
+  const _MealListCard({
     required this.meal,
     required this.color,
     required this.onTap,
@@ -347,22 +568,25 @@ class _MealTile extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 8,
+              width: 6,
               height: 52,
               decoration: BoxDecoration(
                 color: color,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(999),
               ),
             ),
             const SizedBox(width: 10),
             Container(
-              width: 52,
-              height: 52,
+              width: 46,
+              height: 46,
               decoration: BoxDecoration(
-                color: color.withOpacity(0.15),
+                color: color.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(Icons.restaurant_rounded, color: color),
+              child: Icon(
+                Icons.restaurant_rounded,
+                color: color,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -372,7 +596,8 @@ class _MealTile extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
                       color: AppColors.primary,
                     ),
                   ),
@@ -388,13 +613,14 @@ class _MealTile extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
                   '${meal.calories} kcal',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     color: AppColors.primary,
                   ),
                 ),
@@ -403,7 +629,7 @@ class _MealTile extends StatelessWidget {
                   _formatTime(meal.dateTime),
                   style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.muted,
                   ),
                 ),
@@ -419,15 +645,16 @@ class _MealTile extends StatelessWidget {
 class _MealDetailSheet extends StatelessWidget {
   final MealEntry meal;
 
-  const _MealDetailSheet({required this.meal});
+  const _MealDetailSheet({
+    required this.meal,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final imageBytes = meal.imageBase64 == null || meal.imageBase64!.isEmpty
-        ? null
-        : base64Decode(meal.imageBase64!);
     final title = _displayMealTitle(meal);
     final subtitle = _displayMealSubtitle(meal);
+    final imageBytes = _mealImageBytes(meal);
+    final ingredients = _mealIngredients(meal);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -451,61 +678,91 @@ class _MealDetailSheet extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '$subtitle • ${_formatTime(meal.dateTime)}',
-              style: const TextStyle(
-                color: AppColors.muted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (imageBytes != null)
+            if (imageBytes != null) ...[
               ClipRRect(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(22),
                 child: Image.memory(
                   imageBytes,
-                  height: 200,
                   width: double.infinity,
+                  height: 220,
                   fit: BoxFit.cover,
                 ),
-              )
-            else
-              Container(
-                height: 160,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceSecondary,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Icon(
-                  Icons.image_not_supported_outlined,
-                  color: AppColors.muted,
-                  size: 34,
-                ),
               ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 18),
+            ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '$subtitle - ${normalizeMealType(meal.mealType)} - ${_formatTime(meal.dateTime)}',
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentAmber.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      const Text(
+                        'Calories',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${meal.calories} kcal',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(
                   child: _DetailStat(
-                    label: 'Calories',
-                    value: '${meal.calories}',
+                    label: 'Portion size',
+                    value: meal.grams == null ? '--' : '${meal.grams} g',
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _DetailStat(
-                    label: 'Estimated grams',
-                    value: meal.grams == null ? '--' : '${meal.grams} g',
+                    label: 'Per 100g',
+                    value: '${meal.resolvedCaloriesPer100g.round()} kcal',
                   ),
                 ),
               ],
@@ -538,47 +795,85 @@ class _MealDetailSheet extends StatelessWidget {
                 ),
               ],
             ),
-            if (meal.detectedItems.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              const Text(
-                'Detected items',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
+            const SizedBox(height: 12),
+            MonoCard(
+              color: AppColors.surfaceSecondary,
+              boxShadow: const <BoxShadow>[],
+              child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: meal.detectedItems
-                    .map(
-                      (item) => Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceSecondary,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          item,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
+                children: [
+                  _InlineFactChip(
+                    label: 'Protein / 100g',
+                    value:
+                        '${meal.resolvedProteinPer100g.toStringAsFixed(1)} g',
+                  ),
+                  _InlineFactChip(
+                    label: 'Carbs / 100g',
+                    value: '${meal.resolvedCarbsPer100g.toStringAsFixed(1)} g',
+                  ),
+                  _InlineFactChip(
+                    label: 'Fats / 100g',
+                    value: '${meal.resolvedFatsPer100g.toStringAsFixed(1)} g',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Ingredients',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: ingredients
+                  .map(
+                    (item) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceSecondary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        item,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
                         ),
                       ),
-                    )
-                    .toList(),
-              ),
-            ],
+                    ),
+                  )
+                  .toList(),
+            ),
           ],
         ),
       ),
     );
+  }
+}
+
+Uint8List? _mealImageBytes(MealEntry meal) {
+  final rawImage = meal.imageBase64?.trim();
+  final image = rawImage != null && rawImage.startsWith('data:')
+      ? rawImage.split(',').last.trim()
+      : rawImage;
+  if (image == null || image.isEmpty) {
+    return null;
+  }
+
+  try {
+    return base64Decode(image);
+  } catch (_) {
+    return null;
   }
 }
 
@@ -612,11 +907,39 @@ String _displayMealSubtitle(MealEntry meal) {
   return meal.subtitle.trim();
 }
 
+List<String> _mealIngredients(MealEntry meal) {
+  final detected = meal.detectedItems
+      .map((item) => item.trim())
+      .where((item) => item.isNotEmpty && !_looksLikeMealNoise(item))
+      .toList();
+  if (detected.isNotEmpty) {
+    return detected;
+  }
+
+  final title = _displayMealTitle(meal);
+  final normalized = title
+      .replaceAll('/', ',')
+      .replaceAll(' with ', ',')
+      .replaceAll(' and ', ',')
+      .replaceAll(' & ', ',');
+  final inferred = normalized
+      .split(',')
+      .map((item) => item.trim())
+      .where((item) => item.isNotEmpty)
+      .toList();
+  if (inferred.isNotEmpty) {
+    return inferred;
+  }
+
+  return [title];
+}
+
 bool _looksLikeMealNoise(String value) {
   final normalized = value.trim().toLowerCase();
   if (normalized.isEmpty) {
     return true;
   }
+
   const banned = [
     'protein',
     'proteins',
@@ -635,6 +958,7 @@ bool _looksLikeMealNoise(String value) {
     'salt',
     'nutrition',
   ];
+
   return banned.any(
     (token) =>
         normalized == token ||
@@ -687,14 +1011,57 @@ class _DetailStat extends StatelessWidget {
   }
 }
 
+class _InlineFactChip extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _InlineFactChip({
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.muted,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CalendarSheet extends StatefulWidget {
   final DateTime selectedDate;
-  final Set<DateTime> markedDates;
+  final Map<DateTime, _DayNutritionSummary> summariesByDay;
   final ValueChanged<DateTime> onSelect;
 
   const _CalendarSheet({
     required this.selectedDate,
-    required this.markedDates,
+    required this.summariesByDay,
     required this.onSelect,
   });
 
@@ -719,133 +1086,154 @@ class _CalendarSheetState extends State<_CalendarSheet> {
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 42,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: AppColors.divider,
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                onPressed: () => setState(() => _monthOffset -= 1),
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-              Text(
-                monthLabel,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.divider,
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              IconButton(
-                onPressed: () => setState(() => _monthOffset += 1),
-                icon: const Icon(Icons.chevron_right_rounded),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Select a day for your journal.',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.muted,
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              _WeekDayLabel('M'),
-              _WeekDayLabel('T'),
-              _WeekDayLabel('W'),
-              _WeekDayLabel('T'),
-              _WeekDayLabel('F'),
-              _WeekDayLabel('S'),
-              _WeekDayLabel('S'),
-            ],
-          ),
-          const SizedBox(height: 10),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 0.9,
-            ),
-            itemCount: 42,
-            itemBuilder: (context, index) {
-              final dayIndex = index - firstWeekday + 1;
-              if (dayIndex < 1 || dayIndex > daysInMonth) {
-                return const SizedBox.shrink();
-              }
-              final date = DateTime(month.year, month.month, dayIndex);
-              final key = _dateKey(date);
-              final isFuture =
-                  date.isAfter(DateTime(now.year, now.month, now.day));
-              final isSelected = key == _dateKey(widget.selectedDate);
-              final hasMeal = widget.markedDates.contains(key);
-              final color = _dayColor(hasMeal, isSelected, isFuture);
-
-              return InkWell(
-                onTap: isFuture
-                    ? null
-                    : () {
-                        widget.onSelect(key);
-                        Navigator.of(context).pop();
-                      },
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(10),
-                    border: isSelected
-                        ? Border.all(color: AppColors.primary, width: 2)
-                        : null,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  onPressed: () => setState(() => _monthOffset -= 1),
+                  icon: const Icon(Icons.chevron_left_rounded),
+                ),
+                Text(
+                  monthLabel,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        '$dayIndex',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: isSelected ? Colors.white : AppColors.primary,
-                        ),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _monthOffset += 1),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Choose a day to review your meals.',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.muted,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: const [
+                _WeekDayLabel('M'),
+                _WeekDayLabel('T'),
+                _WeekDayLabel('W'),
+                _WeekDayLabel('T'),
+                _WeekDayLabel('F'),
+                _WeekDayLabel('S'),
+                _WeekDayLabel('S'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.86,
+              ),
+              itemCount: 42,
+              itemBuilder: (context, index) {
+                final dayIndex = index - firstWeekday + 1;
+                if (dayIndex < 1 || dayIndex > daysInMonth) {
+                  return const SizedBox.shrink();
+                }
+
+                final date = DateTime(month.year, month.month, dayIndex);
+                final key = _dateKey(date);
+                final isFuture =
+                    date.isAfter(DateTime(now.year, now.month, now.day));
+                final isSelected = key == _dateKey(widget.selectedDate);
+                final summary = widget.summariesByDay[key] ??
+                    const _DayNutritionSummary(
+                      calories: 0,
+                      status: _DayStatus.noData,
+                    );
+
+                return InkWell(
+                  onTap: isFuture
+                      ? null
+                      : () {
+                          widget.onSelect(key);
+                          Navigator.of(context).pop();
+                        },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: _calendarCellColor(
+                        summary: summary,
+                        isSelected: isSelected,
+                        isFuture: isFuture,
                       ),
-                      if (hasMeal)
-                        Container(
-                          width: 6,
-                          height: 6,
-                          margin: const EdgeInsets.only(top: 4),
-                          decoration: BoxDecoration(
-                            color:
-                                isSelected ? Colors.white : AppColors.primary,
-                            shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: _calendarCellBorder(
+                          summary: summary,
+                          isSelected: isSelected,
+                          isFuture: isFuture,
+                        ),
+                        width: isSelected ? 1.6 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '$dayIndex',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: isSelected
+                                ? Colors.white
+                                : isFuture
+                                    ? AppColors.mutedSoft
+                                    : AppColors.primary,
                           ),
                         ),
-                    ],
+                        if (summary.calories > 0) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            '${summary.calories}',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color:
+                                  isSelected ? Colors.white : AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
-        ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -873,17 +1261,32 @@ class _CalendarSheetState extends State<_CalendarSheet> {
     return '${months[date.month - 1]} ${date.year}';
   }
 
-  Color _dayColor(bool hasMeal, bool isSelected, bool isFuture) {
+  Color _calendarCellColor({
+    required _DayNutritionSummary summary,
+    required bool isSelected,
+    required bool isFuture,
+  }) {
     if (isFuture) {
-      return AppColors.divider.withOpacity(0.2);
+      return AppColors.surfaceSecondary.withOpacity(0.5);
     }
     if (isSelected) {
       return AppColors.accentBlue;
     }
-    if (hasMeal) {
-      return AppColors.accentMint.withOpacity(0.2);
+    return summary.backgroundColor;
+  }
+
+  Color _calendarCellBorder({
+    required _DayNutritionSummary summary,
+    required bool isSelected,
+    required bool isFuture,
+  }) {
+    if (isFuture) {
+      return AppColors.divider.withOpacity(0.7);
     }
-    return AppColors.divider.withOpacity(0.35);
+    if (isSelected) {
+      return AppColors.accentBlue;
+    }
+    return summary.borderColor;
   }
 }
 
@@ -898,7 +1301,7 @@ class _WeekDayLabel extends StatelessWidget {
       label,
       style: const TextStyle(
         fontSize: 12,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         color: AppColors.muted,
       ),
     );
