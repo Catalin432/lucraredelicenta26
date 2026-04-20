@@ -21,6 +21,10 @@ class BackendClient {
     await authStorage.clearToken();
   }
 
+  Future<void> logout() async {
+    await authStorage.clearToken();
+  }
+
   Future<void> register({
     required String email,
     required String password,
@@ -190,6 +194,31 @@ class BackendClient {
     }
 
     return AnalyzedMeal.fromMap(meal);
+  }
+
+  Future<void> deleteAccount() async {
+    final token = await authStorage.getToken();
+    if (token == null || token.isEmpty) {
+      await authStorage.clearToken();
+      return;
+    }
+
+    final uri = Uri.parse('$baseUrl/me');
+    final response = await http.delete(
+      uri,
+      headers: {'Authorization': 'Bearer $token'},
+    );
+
+    if (response.statusCode == 401 || response.statusCode == 404) {
+      await authStorage.clearToken();
+      return;
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_errorMessage(response));
+    }
+
+    await authStorage.clearToken();
   }
 
   String _errorMessage(http.Response response) {

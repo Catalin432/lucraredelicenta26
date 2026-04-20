@@ -238,6 +238,44 @@ class _AppShellState extends State<AppShell> {
     _persistState();
   }
 
+  void _updateMealEntry({
+    required MealEntry original,
+    required MealEntry updated,
+  }) {
+    final index = _mealEntries.indexWhere(
+      (meal) =>
+          identical(meal, original) ||
+          (meal.dateTime == original.dateTime &&
+              meal.title == original.title &&
+              meal.subtitle == original.subtitle &&
+              meal.mealType == original.mealType &&
+              meal.calories == original.calories &&
+              meal.protein == original.protein &&
+              meal.carbs == original.carbs &&
+              meal.fats == original.fats),
+    );
+    if (index < 0) {
+      return;
+    }
+
+    setState(() {
+      _mealEntries[index] = updated;
+      _syncNutritionForDate(original.dateTime);
+      if (_dateKey(original.dateTime) != _dateKey(updated.dateTime)) {
+        _syncNutritionForDate(updated.dateTime);
+      }
+    });
+    _persistState();
+  }
+
+  void _deleteMealEntry(MealEntry entry) {
+    setState(() {
+      _mealEntries.remove(entry);
+      _syncNutritionForDate(entry.dateTime);
+    });
+    _persistState();
+  }
+
   void _syncNutritionForDate(DateTime date) {
     final key = _dateKey(date);
     final mealsForDay =
@@ -292,6 +330,40 @@ class _AppShellState extends State<AppShell> {
     unawaited(
       widget.backend.saveState(state).catchError((_) {}),
     );
+  }
+
+  Route<void> _authFlowRoute() {
+    return MaterialPageRoute<void>(
+      builder: (_) => AuthFlow(
+        backend: widget.backend,
+        onFinished: (plan, profile, answers, overrideState) => AppShell(
+          plan: plan,
+          storage: widget.storage,
+          backend: widget.backend,
+          initialState: overrideState,
+          profile: profile,
+          questionnaireAnswers: answers,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _logout() async {
+    await widget.backend.logout();
+    await widget.storage.clearState();
+    if (!mounted) {
+      return;
+    }
+    Navigator.of(context).pushAndRemoveUntil(_authFlowRoute(), (_) => false);
+  }
+
+  Future<void> _deleteAccount() async {
+    await widget.backend.deleteAccount();
+    await widget.storage.clearState();
+    if (!mounted) {
+      return;
+    }
+    Navigator.of(context).pushAndRemoveUntil(_authFlowRoute(), (_) => false);
   }
 
   DateTime _dateKey(DateTime date) => DateTime(date.year, date.month, date.day);
@@ -368,6 +440,11 @@ class _AppShellState extends State<AppShell> {
         meals: _mealEntries,
         nutritionEntries: _nutritionEntries,
         calorieGoal: _plan.caloriesGoal,
+        onUpdateMeal: (original, updated) => _updateMealEntry(
+          original: original,
+          updated: updated,
+        ),
+        onDeleteMeal: _deleteMealEntry,
       ),
       ProgressScreen(
         plan: _plan,
@@ -379,8 +456,11 @@ class _AppShellState extends State<AppShell> {
         plan: _plan,
         currentWeight: latestWeight?.weight ?? _plan.weightKg.toDouble(),
         profileImageBytes: _profileImageBytes,
+        email: _profile?.email,
         onUpdatePlan: _updatePlan,
         onUpdateProfileImage: _updateProfileImage,
+        onLogout: _logout,
+        onDeleteAccount: _deleteAccount,
       ),
     ];
 

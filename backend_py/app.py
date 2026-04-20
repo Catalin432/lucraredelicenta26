@@ -617,6 +617,25 @@ class Handler(BaseHTTPRequestHandler):
 
         return self._json_response(404, {'error': 'Not found.'})
 
+    def do_DELETE(self):
+        path = urlparse(self.path).path
+        if path != '/me':
+            return self._json_response(404, {'error': 'Not found.'})
+
+        user_id = self._auth_user_id()
+        if not user_id:
+            return self._json_response(401, {'error': 'Missing or invalid token.'})
+
+        conn = get_db()
+        cur = conn.execute('DELETE FROM users WHERE id = ?', (user_id,))
+        conn.commit()
+        conn.close()
+
+        if cur.rowcount == 0:
+            return self._json_response(404, {'error': 'User not found.'})
+
+        return self._json_response(200, {'ok': True})
+
     def do_POST(self):
         path = urlparse(self.path).path
         if path not in ('/auth/register', '/auth/login', '/logmeal/analyze-meal'):

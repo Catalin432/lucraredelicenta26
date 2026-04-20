@@ -1255,6 +1255,14 @@ app.get('/me', authMiddleware, async (req, res) => {
   res.json({ user });
 });
 
+app.delete('/me', authMiddleware, async (req, res) => {
+  const result = await db.run('DELETE FROM users WHERE id = ?', [req.userId]);
+  if (!result.changes) {
+    return res.status(404).json({ error: 'User not found.' });
+  }
+  res.json({ ok: true });
+});
+
 app.get('/state', authMiddleware, async (req, res) => {
   const row = await db.get('SELECT state_json, updated_at FROM user_state WHERE user_id = ?', [req.userId]);
   if (!row) {

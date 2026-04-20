@@ -58,21 +58,47 @@ class ProgressScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Progress',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFFFFF), Color(0xFFF5F8FB)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: AppColors.divider),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x120F172A),
+                      blurRadius: 24,
+                      offset: Offset(0, 10),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'A fast visual view of your last 7 days.',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.muted,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text(
+                      'Progress',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Your weekly performance, trends, and nutrition signals in one place.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 18),
@@ -145,7 +171,7 @@ class ProgressScreen extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: _ChartValueChip(
-                            label: 'Today',
+                            label: 'Latest',
                             value: '${weightSeries.last.toStringAsFixed(1)} kg',
                             accent: AppColors.accentBlue,
                           ),
@@ -575,6 +601,11 @@ class _WeeklyScoreCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MonoCard(
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -584,6 +615,15 @@ class _WeeklyScoreCard extends StatelessWidget {
               fontSize: 16,
               fontWeight: FontWeight.w800,
               color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'A compact score based on calorie accuracy and macro balance.',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.muted,
             ),
           ),
           const SizedBox(height: 14),
@@ -752,39 +792,47 @@ class _CaloriesOverviewStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Daily calories',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: AppColors.primary,
+    return MonoCard(
+      padding: const EdgeInsets.all(16),
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Daily calories',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary,
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Quick daily status for the last 7 days.',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppColors.muted,
+          const SizedBox(height: 4),
+          const Text(
+            'Quick daily status for the last 7 days.',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.muted,
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (var index = 0; index < series.length; index++) ...[
-                _CalorieDayCard(day: series[index]),
-                if (index != series.length - 1) const SizedBox(width: 10),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var index = 0; index < series.length; index++) ...[
+                  _CalorieDayCard(day: series[index]),
+                  if (index != series.length - 1) const SizedBox(width: 10),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -805,6 +853,13 @@ class _CalorieDayCard extends StatelessWidget {
         color: day.backgroundColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: day.borderColor),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D0F172A),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -875,6 +930,11 @@ class _CurrentWeightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MonoCard(
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -952,7 +1012,7 @@ class _CurrentWeightCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _WeightStat(
-                  label: 'Today',
+                  label: 'Latest',
                   value: '${currentWeight.toStringAsFixed(1)} kg',
                 ),
               ),
@@ -1528,6 +1588,11 @@ class _MealDistributionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MonoCard(
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1636,6 +1701,11 @@ class _BestWorstDayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MonoCard(
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2098,7 +2168,7 @@ _BestWorstDayData _buildBestWorstDay(
 List<DateTime> _last7Days() {
   final now = DateTime.now();
   return List.generate(7, (index) {
-    final date = now.subtract(Duration(days: 6 - index));
+    final date = now.subtract(Duration(days: 7 - index));
     return DateTime(date.year, date.month, date.day);
   });
 }

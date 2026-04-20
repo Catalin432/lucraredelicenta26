@@ -126,8 +126,38 @@ class SupportEmailScreen extends StatelessWidget {
   }
 }
 
-class DeleteAccountScreen extends StatelessWidget {
-  const DeleteAccountScreen({super.key});
+class DeleteAccountScreen extends StatefulWidget {
+  final Future<void> Function() onDeleteAccount;
+
+  const DeleteAccountScreen({
+    super.key,
+    required this.onDeleteAccount,
+  });
+
+  @override
+  State<DeleteAccountScreen> createState() => _DeleteAccountScreenState();
+}
+
+class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
+  bool _isBusy = false;
+
+  Future<void> _deleteAccount() async {
+    if (_isBusy) {
+      return;
+    }
+    setState(() {
+      _isBusy = true;
+    });
+    try {
+      await widget.onDeleteAccount();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isBusy = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -176,17 +206,17 @@ class DeleteAccountScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Delete request sent.'),
-                    ),
-                  );
-                },
-                child: const Text(
-                  'Delete account',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
+                onPressed: _isBusy ? null : _deleteAccount,
+                child: _isBusy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        'Delete account',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
               ),
             ),
           ],

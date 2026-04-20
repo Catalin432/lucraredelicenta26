@@ -1,12 +1,47 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
 import '../widgets/mono_card.dart';
 
-class AccountScreen extends StatelessWidget {
-  const AccountScreen({super.key});
+class AccountScreen extends StatefulWidget {
+  final String? email;
+  final Future<void> Function() onLogout;
+
+  const AccountScreen({
+    super.key,
+    required this.email,
+    required this.onLogout,
+  });
+
+  @override
+  State<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends State<AccountScreen> {
+  bool _isBusy = false;
+
+  Future<void> _logout() async {
+    if (_isBusy) {
+      return;
+    }
+    setState(() {
+      _isBusy = true;
+    });
+    try {
+      await widget.onLogout();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isBusy = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final email = widget.email?.trim();
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -26,18 +61,18 @@ class AccountScreen extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text(
+                children: [
+                  const Text(
                     'Email',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: AppColors.muted,
                     ),
                   ),
-                  SizedBox(height: 6),
+                  const SizedBox(height: 6),
                   Text(
-                    'user@email.com',
-                    style: TextStyle(
+                    email == null || email.isEmpty ? 'Guest session' : email,
+                    style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       color: AppColors.primary,
                     ),
@@ -81,15 +116,17 @@ class AccountScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Log out - coming soon')),
-                  );
-                },
-                child: const Text(
-                  'Log out',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
+                onPressed: _isBusy ? null : _logout,
+                child: _isBusy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        'Log out',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
               ),
             ),
           ],

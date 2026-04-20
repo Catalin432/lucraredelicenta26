@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../models/meal_draft.dart';
+import '../models/meal_type.dart';
 import '../theme/app_theme.dart';
 import '../widgets/meal_type_picker.dart';
 import '../widgets/mono_card.dart';
@@ -69,7 +70,7 @@ class _MealConfirmationSheetState extends State<MealConfirmationSheet> {
         TextEditingController(text: _fieldValue(draft.protein));
     _carbsController = TextEditingController(text: _fieldValue(draft.carbs));
     _fatsController = TextEditingController(text: _fieldValue(draft.fats));
-    _mealType = draft.mealType;
+    _mealType = normalizeMealType(draft.mealType);
     _dateTime = draft.dateTime;
     _grams = _showsPortionEditor ? (draft.grams ?? 100) : draft.grams;
     _gramsController = TextEditingController(text: _fieldValue(_grams));
@@ -221,7 +222,7 @@ class _MealConfirmationSheetState extends State<MealConfirmationSheet> {
     Navigator.of(context).pop(
       widget.initialDraft.copyWith(
         title: title,
-        mealType: _mealType,
+        mealType: normalizeMealType(_mealType),
         dateTime: _dateTime,
         calories: calories,
         protein: protein,
@@ -327,14 +328,15 @@ class _MealConfirmationSheetState extends State<MealConfirmationSheet> {
                         .toList(),
                   ),
                 ],
-                const SizedBox(height: 20),
+                const SizedBox(height: 22),
                 const _SheetLabel('Meal type'),
                 const SizedBox(height: 10),
                 MealTypePicker(
                   selectedType: _mealType,
-                  onChanged: (value) => setState(() => _mealType = value),
+                  onChanged: (value) =>
+                      setState(() => _mealType = normalizeMealType(value)),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 26),
                 Row(
                   children: [
                     Expanded(
@@ -348,15 +350,15 @@ class _MealConfirmationSheetState extends State<MealConfirmationSheet> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _InfoCard(
-                        label: 'Portion',
-                        value: _grams == null ? 'Optional' : '${_grams} g',
-                        icon: Icons.scale_rounded,
+                        label: 'Meal type',
+                        value: normalizeMealType(_mealType),
+                        icon: Icons.restaurant_menu_rounded,
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 24),
                 if (_showsPortionEditor) ...[
-                  const SizedBox(height: 16),
                   MonoCard(
                     color: AppColors.surfaceSecondary,
                     boxShadow: const <BoxShadow>[],

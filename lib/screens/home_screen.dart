@@ -193,12 +193,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final grams = draft.grams != null && draft.grams! > 0 ? draft.grams! : 100;
+    final mealType = normalizeMealType(draft.mealType);
     widget.onAddMeal(
       MealEntry(
         dateTime: draft.dateTime,
         title: draft.title.trim(),
         subtitle: draft.subtitle,
-        mealType: normalizeMealType(draft.mealType),
+        mealType: mealType,
         calories: calories,
         protein: protein,
         carbs: carbs,
@@ -216,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${draft.title.trim().isEmpty ? 'Meal' : draft.title.trim()} saved to ${normalizeMealType(draft.mealType)}.',
+          '${draft.title.trim().isEmpty ? 'Meal' : draft.title.trim()} saved to $mealType.',
         ),
         action: SnackBarAction(
           label: 'Journal',
@@ -338,35 +339,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   _TopBar(
                     dateLabel: _formatHeaderDate(DateTime.now()),
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    _greetingText(),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    widget.plan.displayName,
-                    style: const TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.secondary,
-                      letterSpacing: -0.7,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Keep today simple: track meals fast and stay close to your targets.',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.muted,
-                    ),
-                  ),
                   const SizedBox(height: 20),
+                  _GreetingHero(
+                    greeting: _greetingText(),
+                    name: widget.plan.displayName,
+                  ),
+                  const SizedBox(height: 22),
                   _CaloriesSummaryCard(
                     consumed: widget.todayEntry.calories.toDouble(),
                     goal: widget.plan.caloriesGoal.toDouble(),
@@ -482,40 +460,78 @@ class _TopBar extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: AppColors.secondary,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: AppShadows.card,
-              ),
-              child: const Icon(
-                Icons.local_fire_department_rounded,
-                color: Colors.white,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Text(
-              'NutriTrack',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.secondary,
-                letterSpacing: -0.2,
-              ),
-            ),
-          ],
-        ),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.divider),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x120F172A),
+                blurRadius: 20,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF101828), Color(0xFF344054)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.local_fire_department_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text(
+                    'NutriTrack',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.secondary,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Nutrition made simple',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.divider),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x120F172A),
+                blurRadius: 18,
+                offset: Offset(0, 7),
+              ),
+            ],
           ),
           child: Row(
             children: [
@@ -528,6 +544,7 @@ class _TopBar extends StatelessWidget {
               Text(
                 dateLabel,
                 style: const TextStyle(
+                  fontSize: 12,
                   fontWeight: FontWeight.w800,
                   color: AppColors.secondary,
                 ),
@@ -536,6 +553,81 @@ class _TopBar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _GreetingHero extends StatelessWidget {
+  final String greeting;
+  final String name;
+
+  const _GreetingHero({
+    required this.greeting,
+    required this.name,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFFFFF), Color(0xFFF5F8FB)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: AppColors.divider),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x120F172A),
+            blurRadius: 28,
+            offset: Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppColors.accentBlueSoft,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              greeting,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.secondary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            name,
+            style: const TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.w900,
+              color: AppColors.secondary,
+              letterSpacing: -0.8,
+              height: 0.98,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Track meals quickly, stay close to your goals, and keep the day moving.',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.muted,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -593,97 +685,189 @@ class _CaloriesSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final progress = goal == 0 ? 0.0 : (consumed / goal).clamp(0, 1).toDouble();
     final remaining = (goal - consumed).round();
+    final over = remaining < 0;
 
     return MonoCard(
       padding: const EdgeInsets.all(22),
-      color: const Color(0xFFFBFBFC),
-      boxShadow: AppShadows.floating,
-      child: Row(
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0xFFF7FAFC)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x140F172A),
+          blurRadius: 28,
+          offset: Offset(0, 12),
+        ),
+      ],
+      child: Column(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceSecondary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        'Daily summary',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.secondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      over ? '-${remaining.abs()}' : '$remaining',
+                      style: const TextStyle(
+                        fontSize: 48,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.secondary,
+                        letterSpacing: -1.4,
+                        height: 0.95,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'kcal remaining',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      status,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            over ? AppColors.accentRose : AppColors.accentMint,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Column(
+                children: [
+                  _ProgressRing(
+                    size: 126,
+                    progress: progress,
+                    icon: Icons.local_fire_department_rounded,
+                    color: over ? AppColors.accentRose : AppColors.secondary,
                   ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceSecondary,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Text(
-                    'Daily summary',
-                    style: TextStyle(
+                  const SizedBox(height: 10),
+                  Text(
+                    '${consumed.round()} of ${goal.round()} kcal',
+                    style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.secondary,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.muted,
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  remaining >= 0 ? '$remaining' : '-${remaining.abs()}',
-                  style: const TextStyle(
-                    fontSize: 46,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.secondary,
-                    letterSpacing: -1.2,
-                    height: 0.95,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'kcal remaining',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.muted,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  status,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color:
-                        remaining < 0 ? AppColors.accentRose : AppColors.muted,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextButton.icon(
-                  onPressed: onEditGoals,
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  icon: const Icon(Icons.tune_rounded, size: 18),
-                  label: const Text('Adjust goals'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 18),
-          Column(
-            children: [
-              _ProgressRing(
-                size: 122,
-                progress: progress,
-                icon: Icons.local_fire_department_rounded,
-                color: AppColors.secondary,
+                ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                '${consumed.round()} / ${goal.round()} kcal',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.muted,
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryStat(
+                  label: 'Consumed',
+                  value: '${consumed.round()} kcal',
+                  color: AppColors.accentAmber,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _SummaryStat(
+                  label: 'Target',
+                  value: '${goal.round()} kcal',
+                  color: AppColors.accentBlue,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _SummaryStat(
+                  label: 'Status',
+                  value: over ? 'Over' : 'On track',
+                  color: over ? AppColors.accentRose : AppColors.accentMint,
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 14),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: onEditGoals,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: const Text('Adjust goals'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryStat extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _SummaryStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.muted,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: color == AppColors.accentAmber ? AppColors.primary : color,
+            ),
           ),
         ],
       ),
@@ -715,6 +899,25 @@ class _AddMealSection extends StatelessWidget {
       ),
       child: Column(
         children: [
+          Row(
+            children: const [
+              Icon(
+                Icons.add_box_rounded,
+                size: 18,
+                color: AppColors.secondary,
+              ),
+              SizedBox(width: 8),
+              Text(
+                'Quick meal logging',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.secondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           _MealActionTile(
             title: 'Scan meal',
             subtitle: isBusy ? 'Analyzing your latest image...' : 'Use camera',
@@ -766,11 +969,11 @@ class _MealActionTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadii.large),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: onTap == null ? const Color(0xFFF8FAFC) : Colors.white,
           borderRadius: BorderRadius.circular(AppRadii.large),
-          border: Border.all(color: accent.withOpacity(0.18)),
+          border: Border.all(color: accent.withOpacity(0.2)),
           boxShadow: const [
             BoxShadow(
               color: Color(0x12101828),
@@ -787,8 +990,8 @@ class _MealActionTile extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: <Color>[
-                    accent.withOpacity(0.22),
-                    accent.withOpacity(0.1),
+                    accent.withOpacity(0.24),
+                    accent.withOpacity(0.08),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -815,7 +1018,7 @@ class _MealActionTile extends StatelessWidget {
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: AppColors.muted,
                     ),
@@ -824,8 +1027,8 @@ class _MealActionTile extends StatelessWidget {
               ),
             ),
             Container(
-              width: 34,
-              height: 34,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 color: onTap == null
                     ? AppColors.surfaceSecondary
@@ -868,7 +1071,7 @@ class _MacrosOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 360) {
+        if (constraints.maxWidth < 300) {
           return Column(
             children: [
               _MacroCard(
@@ -972,6 +1175,11 @@ class _MacroCard extends StatelessWidget {
     return MonoCard(
       expand: false,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0xFFF9FBFD)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -993,8 +1201,8 @@ class _MacroCard extends StatelessWidget {
           Text(
             amount,
             style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
               color: AppColors.secondary,
             ),
           ),
@@ -1011,7 +1219,7 @@ class _MacroCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
-              minHeight: 4,
+              minHeight: 6,
               value: progress.clamp(0, 1).toDouble(),
               backgroundColor: AppColors.surfaceSecondary,
               valueColor: AlwaysStoppedAnimation<Color>(color),
@@ -1044,7 +1252,12 @@ class _WeightSummaryCard extends StatelessWidget {
         : 'Last updated ${_formatShortDate(latestWeight!.date)}';
 
     return MonoCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1069,11 +1282,11 @@ class _WeightSummaryCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 54,
+                height: 54,
                 decoration: BoxDecoration(
                   color: AppColors.accentMintSoft,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                 ),
                 child: const Icon(
                   Icons.monitor_weight_outlined,
@@ -1088,8 +1301,8 @@ class _WeightSummaryCard extends StatelessWidget {
                     Text(
                       weightLabel,
                       style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
                         color: AppColors.secondary,
                       ),
                     ),

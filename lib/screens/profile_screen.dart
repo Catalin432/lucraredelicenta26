@@ -17,16 +17,22 @@ class ProfileScreen extends StatefulWidget {
   final NutritionPlan plan;
   final double currentWeight;
   final Uint8List? profileImageBytes;
+  final String? email;
   final ValueChanged<NutritionPlan> onUpdatePlan;
   final ValueChanged<Uint8List> onUpdateProfileImage;
+  final Future<void> Function() onLogout;
+  final Future<void> Function() onDeleteAccount;
 
   const ProfileScreen({
     super.key,
     required this.plan,
     required this.currentWeight,
     required this.profileImageBytes,
+    required this.email,
     required this.onUpdatePlan,
     required this.onUpdateProfileImage,
+    required this.onLogout,
+    required this.onDeleteAccount,
   });
 
   @override
@@ -60,7 +66,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _openAccount() {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const AccountScreen()),
+      MaterialPageRoute(
+        builder: (_) => AccountScreen(
+          email: widget.email,
+          onLogout: widget.onLogout,
+        ),
+      ),
     );
   }
 
@@ -74,6 +85,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
     final bytes = await image.readAsBytes();
+    if (!mounted) {
+      return;
+    }
     widget.onUpdateProfileImage(bytes);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Profile photo updated.')),
@@ -102,7 +116,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _openDeleteAccount() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => const DeleteAccountScreen(),
+        builder: (_) => DeleteAccountScreen(
+          onDeleteAccount: widget.onDeleteAccount,
+        ),
       ),
     );
   }
@@ -136,91 +152,146 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
               MonoCard(
-                child: Row(
+                padding: const EdgeInsets.all(18),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFFFFFF), Color(0xFFF7F9FC)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x120F172A),
+                    blurRadius: 24,
+                    offset: Offset(0, 10),
+                  ),
+                ],
+                child: Column(
                   children: [
-                    Stack(
+                    Row(
                       children: [
-                        Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            gradient: widget.profileImageBytes == null
-                                ? const LinearGradient(
-                                    colors: [
-                                      AppColors.primary,
-                                      AppColors.secondary,
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  )
-                                : null,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: widget.profileImageBytes == null
-                              ? const Icon(Icons.person_rounded,
-                                  color: Colors.white, size: 34)
-                              : ClipRRect(
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: Image.memory(
-                                    widget.profileImageBytes!,
-                                    fit: BoxFit.cover,
+                        Stack(
+                          children: [
+                            Container(
+                              width: 78,
+                              height: 78,
+                              decoration: BoxDecoration(
+                                gradient: widget.profileImageBytes == null
+                                    ? const LinearGradient(
+                                        colors: [
+                                          AppColors.primary,
+                                          AppColors.secondary,
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      )
+                                    : null,
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              child: widget.profileImageBytes == null
+                                  ? const Icon(
+                                      Icons.person_rounded,
+                                      color: Colors.white,
+                                      size: 36,
+                                    )
+                                  : ClipRRect(
+                                      borderRadius: BorderRadius.circular(24),
+                                      child: Image.memory(
+                                        widget.profileImageBytes!,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                            ),
+                            Positioned(
+                              bottom: 4,
+                              right: 4,
+                              child: GestureDetector(
+                                onTap: _pickProfileImage,
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border:
+                                        Border.all(color: AppColors.divider),
+                                  ),
+                                  child: const Icon(
+                                    Icons.camera_alt_rounded,
+                                    size: 14,
+                                    color: AppColors.primary,
                                   ),
                                 ),
-                        ),
-                        Positioned(
-                          bottom: 4,
-                          right: 4,
-                          child: GestureDetector(
-                            onTap: _pickProfileImage,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: AppColors.divider),
-                              ),
-                              child: const Icon(
-                                Icons.camera_alt_rounded,
-                                size: 14,
-                                color: AppColors.primary,
                               ),
                             ),
+                          ],
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.plan.displayName,
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                'Goal: $goalLabel',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  _Tag(label: _sexLabel(widget.plan.sex)),
+                                  _Tag(label: '${widget.plan.age} years'),
+                                  _Tag(
+                                    label:
+                                        '${widget.currentWeight.toStringAsFixed(1)} kg current',
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceSecondary,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Row(
                         children: [
-                          Text(
-                            widget.plan.displayName,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
+                          const Icon(
+                            Icons.flag_circle_rounded,
+                            color: AppColors.accentMint,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'You are working toward ${widget.plan.targetWeightKg} kg with a ${goalLabel.toLowerCase()} plan.',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.secondary,
+                                height: 1.4,
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Goal: $goalLabel',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              _Tag(label: _sexLabel(widget.plan.sex)),
-                              const SizedBox(width: 6),
-                              _Tag(label: '${widget.plan.age} years'),
-                            ],
-                          )
                         ],
                       ),
                     ),
@@ -400,10 +471,10 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.divider.withOpacity(0.6),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Text(
         label,
@@ -432,6 +503,11 @@ class _InfoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return MonoCard(
       padding: const EdgeInsets.all(14),
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0xFFF9FBFD)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -447,13 +523,14 @@ class _InfoTile extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
+              fontSize: 18,
               fontWeight: FontWeight.w700,
               color: AppColors.primary,
             ),
           ),
           const SizedBox(height: 6),
           Container(
-            height: 4,
+            height: 5,
             decoration: BoxDecoration(
               color: color.withOpacity(0.3),
               borderRadius: BorderRadius.circular(20),
@@ -483,18 +560,22 @@ class _SettingsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       leading: Container(
-        width: 38,
-        height: 38,
+        width: 42,
+        height: 42,
         decoration: BoxDecoration(
           color: color.withOpacity(0.15),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(icon, color: color),
       ),
       title: Text(
         title,
-        style: const TextStyle(fontWeight: FontWeight.w700),
+        style: const TextStyle(
+          fontWeight: FontWeight.w800,
+          color: AppColors.primary,
+        ),
       ),
       subtitle: Text(
         subtitle,
@@ -520,22 +601,35 @@ class _LegalRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       leading: Container(
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: AppColors.surfaceSecondary,
+          color: title == 'Delete Account'
+              ? AppColors.accentRoseSoft
+              : AppColors.surfaceSecondary,
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Icon(icon, color: AppColors.secondary, size: 20),
+        child: Icon(
+          icon,
+          color: title == 'Delete Account'
+              ? AppColors.accentRose
+              : AppColors.secondary,
+          size: 20,
+        ),
       ),
       title: Text(
         title,
-        style: const TextStyle(fontWeight: FontWeight.w700),
+        style: TextStyle(
+          fontWeight: FontWeight.w800,
+          color: title == 'Delete Account'
+              ? AppColors.accentRose
+              : AppColors.primary,
+        ),
       ),
       trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
       onTap: onTap,
     );
   }
 }
-

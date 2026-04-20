@@ -953,18 +953,17 @@ class _LogoMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 92,
-      height: 92,
-      padding: const EdgeInsets.all(14),
+      width: 96,
+      height: 96,
       decoration: BoxDecoration(
-        color: AppColors.secondary,
         borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: AppColors.divider),
         boxShadow: AppShadows.card,
       ),
-      child: const Icon(
-        Icons.local_fire_department_rounded,
-        color: Colors.white,
-        size: 38,
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        'assets/branding/app-logo.png',
+        fit: BoxFit.cover,
       ),
     );
   }

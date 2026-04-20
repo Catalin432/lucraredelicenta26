@@ -397,6 +397,36 @@ class AppStorage {
     return _saveToDb(state);
   }
 
+  Future<void> clearState() async {
+    if (kIsWeb) {
+      final prefs = await _preferences();
+      await prefs.remove(_planKey);
+      await prefs.remove(_profileKey);
+      await prefs.remove(_answersKey);
+      await prefs.remove(_weightsKey);
+      await prefs.remove(_workoutsKey);
+      await prefs.remove(_nutritionKey);
+      await prefs.remove(_mealsKey);
+      await prefs.remove(_profileImageKey);
+      await prefs.remove(_lastSyncKey);
+      return;
+    }
+
+    final db = await _database();
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      batch.delete(_planTable);
+      batch.delete(_profileTable);
+      batch.delete(_answersTable);
+      batch.delete(_weightsTable);
+      batch.delete(_workoutsTable);
+      batch.delete(_nutritionTable);
+      batch.delete(_mealsTable);
+      batch.delete(_metaTable);
+      await batch.commit(noResult: true);
+    });
+  }
+
   Future<void> _saveToPrefs(AppState state) async {
     final prefs = await _preferences();
     if (state.plan != null) {
